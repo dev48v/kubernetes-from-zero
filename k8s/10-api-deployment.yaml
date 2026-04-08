@@ -1,0 +1,81 @@
+# ============================================================
+# STEP 7: Deployment — Run Our FastAPI API in Kubernetes
+# ============================================================
+# WHY: This is where everything comes together. The API Pod:
+#   1. Gets config from ConfigMap (MONGODB_URL, REDIS_URL)
+#   2. Gets secrets from Secret (OPENWEATHER_API_KEY)
+#   3. Connects to MongoDB and Redis via their Service DNS names
+#   4. Runs 2 replicas for reliability (if one crashes, the other serves)
+#
+# KEY CONCEPT — envFrom: Instead of listing environment variables
+# one by one, `envFrom` bulk-injects ALL keys from a ConfigMap
+# or Secret. Much cleaner and less error-prone.
+#
+# DOCKER COMPOSE EQUIVALENT:
+#   api:
+#     build: .
+#     environment:
+#       OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY}
+#       MONGODB_URL: ...
+#       REDIS_URL: ...
+#     depends_on: mongodb, redis
+#
+# HOW TO BUILD AND LOAD THE IMAGE:
+#   eval $(minikube docker-env)                    # Point docker to Minikube
+#   docker build -t weather-logger-api:latest .    # Build inside Minikube
+#
+# HOW TO VERIFY:
+#   kubectl get pods -n weather-logger -l app=weather-api
+#   kubectl logs -n weather-logger -l app=weather-api
+# ============================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: weather-api
+  namespace: weather-logger
+spec:
+  replicas: 2                 # WHY 2: Our API is STATELESS (no local data). This means
+                              # we can safely run multiple copies! Benefits:
+                              #   - If one Pod crashes, the other keeps serving
+                              #   - K8s load-balances traffic across both Pods
+                              # MongoDB/Redis are STATEFUL (1 replica each), but the
+                              # API just reads/writes to them — no local state.
+  selector:
+    matchLabels:
+      app: weather-api
+  template:
+    metadata:
+      labels:
+        app: weather-api      # WHY: the Service (Step 8) will use this to find API Pods
+    spec:
+      containers:
+        - name: weather-api
+          image: weather-logger-api:latest    # WHY: this is the image we build with `docker build`
+                                              # In Minikube, we load it with `minikube image load`
+                                              # or build inside Minikube's Docker daemon
+          imagePullPolicy: Never              # WHY Never: tells K8s "don't try to pull from Docker Hub"
+                                              # because this image exists LOCALLY in Minikube
+          ports:
+            - containerPort: 8000             # WHY: FastAPI listens on port 8000
+
+          # --- Environment Variables from ConfigMap and Secret ---
+          envFrom:
+            # WHY envFrom: injects ALL key-value pairs from the resource as env vars.
+            # Much cleaner than listing each variable individually with `env:`.
+            #
+            # This single block replaces Docker Compose's environment: section.
+            # The app code (os.getenv) works IDENTICALLY — it doesn't know or care
+            # whether the env var came from Docker Compose or K8s ConfigMap.
+            - configMapRef:
+                name: weather-config    # WHY: injects MONGODB_URL and REDIS_URL
+            - secretRef:
+                name: weather-secret    # WHY: injects OPENWEATHER_API_KEY
+
+          resources:
+            requests:
+              memory: "128Mi"           # WHY: Python + FastAPI is lightweight
+              cpu: "125m"
+            limits:
+              memory: "256Mi"
+              cpu: "500m"
