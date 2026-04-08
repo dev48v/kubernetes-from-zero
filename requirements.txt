@@ -1,0 +1,28 @@
+# ============================================================
+# STEP 1: Dependencies
+# ============================================================
+# WHY: These are the Python packages our Weather API needs.
+# The same dependencies as Day 9 (Docker) — Kubernetes doesn't
+# change what the app needs, only how it's deployed.
+# ============================================================
+
+# FastAPI — the web framework (handles HTTP requests)
+fastapi>=0.111.0
+
+# Uvicorn — the ASGI server (runs FastAPI in production)
+uvicorn[standard]>=0.29.0
+
+# Motor — async MongoDB driver (talks to our MongoDB Pod)
+motor[srv]>=3.4.0
+
+# HTTPX — async HTTP client (calls OpenWeatherMap API)
+httpx>=0.27.0
+
+# python-dotenv — loads .env files (for local dev without K8s)
+python-dotenv>=1.0.0
+
+# Pydantic — data validation (FastAPI uses this for request/response models)
+pydantic>=2.7.0
+
+# Redis — Python client for Redis (our caching layer Pod)
+redis>=5.0.0
