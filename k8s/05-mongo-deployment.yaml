@@ -1,0 +1,67 @@
+# ============================================================
+# STEP 4: Deployment — Run MongoDB as a Managed Pod
+# ============================================================
+# WHY Deployment (not a bare Pod): A Deployment is a "manager"
+# that watches over your Pods. If a Pod crashes, the Deployment
+# automatically creates a new one. Benefits:
+#   1. Self-healing: crashed Pods are replaced automatically
+#   2. Declarative: you say "I want 1 replica" and K8s ensures it
+#   3. Rolling updates: change the image version without downtime
+#   4. Rollback: revert to a previous version if something breaks
+#
+# DOCKER COMPOSE EQUIVALENT:
+#   mongodb:
+#     image: mongo:7
+#     restart: unless-stopped    ← Deployment handles this
+#     volumes:
+#       - mongo-data:/data/db   ← PVC handles this
+#
+# HOW TO VERIFY:
+#   kubectl get deployments -n weather-logger
+#   kubectl get pods -n weather-logger
+#   kubectl logs -n weather-logger -l app=mongodb
+# ============================================================
+
+apiVersion: apps/v1           # WHY apps/v1: Deployment is in the "apps" API group
+kind: Deployment              # WHY Deployment: auto-restarts Pods, enables updates
+metadata:
+  name: mongodb               # WHY: identifies this Deployment in kubectl output
+  namespace: weather-logger   # WHY: must match our namespace
+spec:
+  replicas: 1                 # WHY 1: MongoDB needs a StatefulSet for multiple replicas
+                              # (ordered startup, stable network IDs) — 1 replica with
+                              # a Deployment is simpler and fine for learning
+  selector:
+    matchLabels:
+      app: mongodb            # WHY: tells the Deployment WHICH Pods it manages
+                              # The Deployment only watches Pods with this label
+  template:                   # WHY template: this is the Pod blueprint
+                              # The Deployment creates Pods from this template
+    metadata:
+      labels:
+        app: mongodb          # WHY: this label connects Pod <-> Deployment <-> Service
+                              # Think of it like a name tag — the Service uses this
+                              # label to find the right Pods to send traffic to
+    spec:
+      containers:
+        - name: mongodb
+          image: mongo:7      # WHY mongo:7: same image as Day 9 Docker Compose
+                              # Pulled from Docker Hub automatically
+          ports:
+            - containerPort: 27017  # WHY: documents which port MongoDB listens on
+                                    # inside the container (doesn't open it externally)
+          volumeMounts:
+            - name: mongo-storage
+              mountPath: /data/db   # WHY /data/db: this is where MongoDB stores
+                                    # its data files — same path as in Docker
+          resources:
+            requests:
+              memory: "256Mi"       # WHY: minimum memory K8s guarantees to this Pod
+              cpu: "250m"           # WHY 250m: 0.25 CPU cores — enough for a learning project
+            limits:
+              memory: "512Mi"       # WHY: maximum memory — prevents one Pod from eating all RAM
+              cpu: "500m"           # WHY: prevents one Pod from hogging the CPU
+      volumes:
+        - name: mongo-storage       # WHY: connects the volumeMount above to actual storage
+          persistentVolumeClaim:
+            claimName: mongo-pvc    # WHY: references our PVC — data survives Pod restarts

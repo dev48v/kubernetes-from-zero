@@ -1,0 +1,35 @@
+# ============================================================
+# STEP 4: PersistentVolumeClaim — Durable Storage for MongoDB
+# ============================================================
+# WHY PVC: By default, when a Pod dies, ALL its data dies with it.
+# That's fine for stateless apps (our API), but terrible for
+# databases! A PersistentVolumeClaim (PVC) is like saying:
+#
+#   "Hey Kubernetes, I need 1GB of storage that SURVIVES Pod restarts."
+#
+# K8s finds (or creates) a PersistentVolume and binds it to this claim.
+# In Minikube, storage comes from the host machine's disk.
+#
+# DOCKER COMPOSE EQUIVALENT:
+#   volumes:
+#     mongo-data: /data/db    ← this is what we're replacing
+#
+# HOW TO VERIFY:
+#   kubectl get pvc -n weather-logger
+#   (STATUS should be "Bound" after MongoDB Deployment is created)
+# ============================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongo-pvc             # WHY: the MongoDB Deployment will reference this name
+  namespace: weather-logger   # WHY: must be in the same namespace as the Pod that uses it
+spec:
+  accessModes:
+    - ReadWriteOnce           # WHY ReadWriteOnce: only ONE Pod reads/writes at a time
+                              # (MongoDB is single-instance here — for multi-replica
+                              # you'd use a StatefulSet, which is advanced)
+  resources:
+    requests:
+      storage: 1Gi            # WHY 1Gi: enough for a learning project
+                              # Minikube provisions this from your host disk
