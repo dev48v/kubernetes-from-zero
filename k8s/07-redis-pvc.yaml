@@ -1,0 +1,24 @@
+# ============================================================
+# STEP 6: PersistentVolumeClaim — Durable Storage for Redis
+# ============================================================
+# WHY PVC for Redis: Even though Redis is a "cache" (temporary by
+# nature), persisting its data means the cache survives Pod restarts.
+# Without this, every restart = cold cache = slow first requests.
+#
+# Same pattern as MongoDB's PVC — once you know the pattern,
+# every stateful service follows the same recipe:
+#   PVC (storage) + Deployment (Pod manager) + Service (DNS name)
+# ============================================================
+
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-pvc
+  namespace: weather-logger
+spec:
+  accessModes:
+    - ReadWriteOnce           # WHY: single Redis instance reads/writes
+  resources:
+    requests:
+      storage: 512Mi          # WHY 512Mi: Redis stores less data than MongoDB
+                              # (cache only, with 5-minute TTL auto-expiry)

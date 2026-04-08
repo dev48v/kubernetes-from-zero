@@ -1,0 +1,53 @@
+# ============================================================
+# STEP 6: Deployment — Run Redis as a Managed Pod
+# ============================================================
+# WHY: Same pattern as MongoDB Deployment (Step 4). Once you
+# learn the Deployment pattern, EVERY service follows it:
+#   1. Define a Pod template (container image, ports, volumes)
+#   2. Set replicas (how many copies)
+#   3. Add labels (for Service discovery)
+#   4. Mount PVC (for persistent storage)
+#
+# DOCKER COMPOSE EQUIVALENT:
+#   redis:
+#     image: redis:7-alpine
+#     restart: unless-stopped
+#     volumes:
+#       - redis-data:/data
+# ============================================================
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: weather-logger
+spec:
+  replicas: 1                 # WHY 1: Redis can be clustered, but single instance is fine here
+  selector:
+    matchLabels:
+      app: redis              # WHY: must match Pod template labels below
+  template:
+    metadata:
+      labels:
+        app: redis            # WHY: Service will use this label to find Redis Pods
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine   # WHY alpine: tiny ~30MB image (vs ~130MB for full Redis)
+                                  # Same image as Day 9 Docker Compose
+          ports:
+            - containerPort: 6379 # WHY: Redis default port
+          volumeMounts:
+            - name: redis-storage
+              mountPath: /data    # WHY /data: Redis persists snapshots here
+          resources:
+            requests:
+              memory: "128Mi"     # WHY: Redis is lightweight — 128MB is plenty
+              cpu: "125m"         # WHY: 0.125 CPU cores
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
+      volumes:
+        - name: redis-storage
+          persistentVolumeClaim:
+            claimName: redis-pvc  # WHY: connects to our Redis PVC for persistent storage

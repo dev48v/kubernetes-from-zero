@@ -1,0 +1,25 @@
+# ============================================================
+# STEP 6: Service (ClusterIP) — Give Redis a Stable DNS Name
+# ============================================================
+# WHY: Same pattern as MongoDB Service (Step 5). Every service
+# that other Pods need to reach gets a K8s Service resource.
+#
+# The pattern is always:
+#   Deployment (runs the Pods) + Service (makes them discoverable)
+#
+# Without a Service, our API Pods would have NO way to find Redis.
+# ============================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service         # WHY: our ConfigMap uses "redis-service" in REDIS_URL
+  namespace: weather-logger
+spec:
+  type: ClusterIP             # WHY: Redis should only be reachable inside the cluster
+  selector:
+    app: redis                # WHY: routes traffic to Pods with label "app: redis"
+  ports:
+    - port: 6379              # WHY: Redis default port — matches container port
+      targetPort: 6379
+      protocol: TCP
