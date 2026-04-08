@@ -1,0 +1,44 @@
+# ============================================================
+# STEP 8: Service (NodePort) — Expose the API Outside the Cluster
+# ============================================================
+# WHY NodePort: MongoDB and Redis use ClusterIP (internal only).
+# But our API needs to be reachable from OUTSIDE the cluster
+# (your browser, Postman, curl). NodePort opens a port on the
+# Minikube VM that forwards to our API Pods.
+#
+# SERVICE TYPES COMPARISON:
+#   ClusterIP  — internal only (MongoDB, Redis)
+#   NodePort   — opens a port on every cluster node (30000-32767)
+#   LoadBalancer — creates a cloud load balancer (AWS ALB, GCP LB)
+#
+# For Minikube (local development), NodePort is the simplest choice.
+# In production on AWS/GCP, you'd use LoadBalancer or Ingress.
+#
+# HOW TO ACCESS:
+#   minikube service weather-api-service -n weather-logger --url
+#   (this gives you the URL like http://192.168.49.2:30080)
+#
+# HOW TO VERIFY:
+#   kubectl get services -n weather-logger
+#   curl http://<minikube-ip>:30080/health
+#   curl http://<minikube-ip>:30080/docs    (Swagger UI)
+# ============================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: weather-api-service
+  namespace: weather-logger
+spec:
+  type: NodePort              # WHY NodePort: exposes a port on the Minikube VM's IP
+                              # so we can access the API from our host machine
+  selector:
+    app: weather-api          # WHY: routes traffic to Pods with label "app: weather-api"
+                              # With 2 replicas, K8s load-balances across BOTH Pods
+  ports:
+    - port: 8000              # WHY: the port inside the cluster (other Pods use this)
+      targetPort: 8000        # WHY: the port the container listens on
+      nodePort: 30080         # WHY 30080: the port on Minikube's IP we'll access
+                              # NodePort range is 30000-32767 (K8s reserves this range)
+                              # So: http://<minikube-ip>:30080 → Service:8000 → Pod:8000
+      protocol: TCP

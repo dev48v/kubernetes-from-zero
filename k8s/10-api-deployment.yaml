@@ -72,6 +72,33 @@ spec:
             - secretRef:
                 name: weather-secret    # WHY: injects OPENWEATHER_API_KEY
 
+          # --- Health Checks (Kubernetes Probes) ---
+          # WHY probes: In Docker, we had a simple HEALTHCHECK.
+          # K8s has TWO types of probes for smarter health monitoring:
+
+          livenessProbe:              # WHY liveness: "Is the process alive?"
+                                      # If this fails, K8s RESTARTS the container.
+                                      # Use this to detect deadlocks or frozen processes.
+            httpGet:
+              path: /health           # WHY /health: our FastAPI app returns {"status": "ok"}
+              port: 8000
+            initialDelaySeconds: 15   # WHY 15s: give the app time to start before checking
+                                      # (Python imports + MongoDB/Redis connection takes a few seconds)
+            periodSeconds: 30         # WHY 30s: check every 30 seconds — not too aggressive
+            failureThreshold: 3       # WHY 3: restart after 3 consecutive failures (not on first glitch)
+
+          readinessProbe:             # WHY readiness: "Is it ready to receive traffic?"
+                                      # If this fails, K8s STOPS SENDING TRAFFIC (but doesn't restart).
+                                      # The Pod stays alive but is removed from the Service endpoint.
+                                      # Use this for startup delays or temporary overload.
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5    # WHY 5s: shorter than liveness — we want to know ASAP
+                                      # when the Pod is ready to accept requests
+            periodSeconds: 10         # WHY 10s: check more frequently than liveness
+                                      # because readiness affects real-time traffic routing
+
           resources:
             requests:
               memory: "128Mi"           # WHY: Python + FastAPI is lightweight
