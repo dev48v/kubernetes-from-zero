@@ -1,0 +1,26 @@
+# ============================================================
+# STEP 2: Namespace — Isolate Our App in the Cluster
+# ============================================================
+# WHY Namespace: Think of it like a folder for your K8s resources.
+# Without one, everything goes into the "default" namespace and
+# mixes with other apps. A dedicated namespace:
+#   1. Groups related resources (Pods, Services, Secrets)
+#   2. Prevents name collisions with other apps
+#   3. Makes cleanup easy: `kubectl delete namespace weather-logger`
+#      removes EVERYTHING inside it
+#
+# HOW TO APPLY:
+#   kubectl apply -f k8s/01-namespace.yaml
+#
+# HOW TO VERIFY:
+#   kubectl get namespaces
+#   (you should see "weather-logger" in the list)
+# ============================================================
+
+apiVersion: v1              # WHY v1: Namespace is a core resource, been in K8s since day 1
+kind: Namespace             # WHY Namespace: groups all our resources together
+metadata:
+  name: weather-logger      # WHY: all our Pods, Services, ConfigMaps, etc. will live here
+  labels:
+    app: weather-logger     # WHY: labels let us filter/query resources by app name
+    project: kubernetes-from-zero
