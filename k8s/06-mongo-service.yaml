@@ -1,0 +1,45 @@
+# ============================================================
+# STEP 5: Service (ClusterIP) — Give MongoDB a Stable DNS Name
+# ============================================================
+# WHY Service: Pods get random IP addresses that CHANGE when they
+# restart. So you can't hardcode a Pod's IP in your config.
+# A Service gives Pods a STABLE DNS name and IP that never changes.
+#
+# Think of it like a phone book entry:
+#   "mongodb-service" always routes to the MongoDB Pod,
+#   even if the Pod's actual IP changes.
+#
+# WHY ClusterIP: This is the default Service type. It creates an
+# internal-only IP — MongoDB should NOT be accessible from outside
+# the cluster (only our API Pod needs to reach it).
+#
+# DOCKER COMPOSE EQUIVALENT:
+#   In Docker Compose, service names (like "mongodb") automatically
+#   become DNS hostnames. In K8s, you have to create a Service
+#   explicitly — but it works the same way.
+#
+# HOW TO VERIFY:
+#   kubectl get services -n weather-logger
+#   kubectl describe service mongodb-service -n weather-logger
+# ============================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-service       # WHY this exact name: our ConfigMap uses "mongodb-service"
+                              # in the MONGODB_URL connection string. K8s DNS resolves
+                              # this name to the Pod's IP automatically.
+                              # Full DNS: mongodb-service.weather-logger.svc.cluster.local
+  namespace: weather-logger
+spec:
+  type: ClusterIP             # WHY ClusterIP (default): internal-only — no external access
+                              # Other types: NodePort (external via node), LoadBalancer (cloud LB)
+  selector:
+    app: mongodb              # WHY: routes traffic to Pods with label "app: mongodb"
+                              # This is the GLUE between Service and Deployment —
+                              # the label must match what's in the Deployment's Pod template
+  ports:
+    - port: 27017             # WHY: the port OTHER Pods use to connect (Service port)
+      targetPort: 27017       # WHY: the port INSIDE the MongoDB container
+                              # Traffic flow: Pod → Service:27017 → Container:27017
+      protocol: TCP           # WHY TCP: MongoDB uses TCP connections (not UDP)
